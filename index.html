@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#183d32">
+    <meta name="description" content="ご縁を、未来へ。人脈をあなたの端末で整理するアプリ。">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-180.png">
+    <link rel="stylesheet" href="styles.css?v=18">
+    <link rel="stylesheet" href="review.css?v=18">
+    <title>ENISHI — ご縁を、未来へ。</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="ENISHI ホーム">
+        <span class="mark" aria-hidden="true"><i></i><i></i></span>
+        <span class="brand-copy"><strong>ENISHI</strong><small>ご縁を、未来へ。</small></span>
+      </a>
+      <button class="icon-button" id="privacy-button" aria-label="プライバシーについて" title="プライバシーについて">♧</button>
+    </header>
+
+    <main id="home">
+      <section class="welcome">
+        <p class="eyebrow">YOUR PRIVATE CONNECTIONS</p>
+        <h1>ご縁を、<span>未来へ。</span></h1>
+        <p class="welcome-copy">大切なつながりを、あなたの手元に。</p>
+      </section>
+
+      <section class="summary-card" aria-label="登録状況">
+        <div class="summary-mark" aria-hidden="true"><i></i><i></i></div>
+        <div><span class="summary-label">あなたのご縁</span><strong id="contact-count">0</strong><span class="summary-unit">人</span></div>
+        <span class="local-badge"><span></span>この端末に保存</span>
+      </section>
+
+      <section class="quick-actions" aria-label="よく使う操作">
+        <button class="action-card primary-action" id="open-import">
+          <span class="action-icon">✳</span><span><strong>写真・動画から追加</strong><small>LINEやFacebookの画面を読み取り</small></span><b aria-hidden="true">›</b>
+        </button>
+        <button class="action-card" id="open-add">
+          <span class="action-icon add-icon">＋</span><span><strong>連絡先を手入力</strong><small>名前やメモを登録</small></span><b aria-hidden="true">›</b>
+        </button>
+      </section>
+
+      <section class="people-section">
+        <div class="section-heading"><div><p class="eyebrow">YOUR PEOPLE</p><h2>人脈リスト</h2></div><div class="people-tools"><label class="sort-control"><span>並び替え</span><select id="sort-order" aria-label="人脈リストの並び順"><option value="kana-asc">50音順・昇順</option><option value="kana-desc">50音順・降順</option><option value="added-asc">登録順・古い順</option><option value="added-desc">登録順・新しい順</option><option value="last-asc">最終連絡日・古い順</option><option value="last-desc">最終連絡日・新しい順</option><option value="priority-asc">優先度・高い順（1→5）</option><option value="priority-desc">優先度・低い順（5→1）</option></select></label><button id="export-csv" class="text-button">CSVを書き出す</button></div></div>
+        <div class="people-filters"><label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="名前・会社・メモで検索" autocomplete="off"></label><label class="priority-filter"><span>優先度</span><select id="priority-filter" aria-label="優先度で絞り込み"><option value="all">すべて</option><option value="1">1（最優先）</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label></div>
+        <div id="bulk-toolbar" class="bulk-toolbar" hidden><label><input id="select-visible" type="checkbox"><span>表示中をすべて選択</span></label><span id="selected-count" class="selected-count">0人選択中</span><button id="bulk-delete" class="bulk-delete" type="button" disabled>選択した人を削除</button></div>
+        <div id="contact-list" class="contact-list"></div>
+        <p id="no-results" class="no-results" hidden>条件に合う人はいません。検索や優先度フィルターを変更してください。</p>
+        <div id="empty-state" class="empty-state"><div class="empty-orbit"><i></i><i></i></div><strong>ご縁を、ここから。</strong><p>写真・動画を選ぶか、連絡先を手入力して<br>あなたの人脈を整理しましょう。</p><button class="outline-button" id="empty-add">最初の人を登録する</button></div>
+      </section>
+
+      <section class="tools-section" id="data">
+        <p class="eyebrow">YOUR DATA</p><h2>データの管理</h2>
+        <p class="data-note">連絡先はこのブラウザ内に保存されます。ほかの人とは共有されません。機種変更やブラウザのデータ消去の前にバックアップしてください。</p>
+        <div class="data-actions">
+          <button id="backup-data"><span>↓</span><strong>バックアップ</strong><small>ファイルに保存</small></button>
+          <button id="restore-data"><span>↑</span><strong>復元</strong><small>バックアップを読み込む</small></button>
+          <button id="import-csv-data"><span>⇧</span><strong>CSVから追加</strong><small>名前の一覧を読み込む</small></button>
+        </div>
+        <input id="restore-file" type="file" accept="application/json,.json" hidden>
+        <input id="import-csv-file" type="file" accept="text/csv,.csv" hidden>
+      </section>
+
+      <footer><span class="footer-mark"><i></i><i></i></span><p>ENISHI <span>—</span> ご縁を、未来へ。</p><small>あなたの端末だけで、大切に保管します。</small></footer>
+    </main>
+
+    <nav class="bottom-nav" aria-label="メインメニュー"><a class="active" href="#home"><span>⌂</span>ホーム</a><button id="nav-import"><span>✳</span>取り込む</button><a href="#data"><span>◌</span>データ</a></nav>
+
+    <dialog id="person-dialog" class="modal">
+      <form id="person-form" method="dialog">
+        <div class="modal-heading"><div><p class="eyebrow">YOUR CONNECTION</p><h2 id="person-title">連絡先を登録</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div>
+        <input type="hidden" id="person-id">
+        <label>お名前 <span class="required">必須</span><input id="person-name" name="name" required maxlength="80" placeholder="例：山田 花子"></label>
+        <label>会社・所属<input id="person-company" maxlength="100" placeholder="例：株式会社〇〇"></label>
+        <label>優先度<select id="person-priority" required><option value="1">1（最優先）</option><option value="2">2</option><option value="3" selected>3（標準）</option><option value="4">4</option><option value="5">5</option></select></label>
+        <label>最終連絡日<input id="person-last-contact" type="date"></label>
+        <label>次のアポ日<input id="person-next-appointment" type="date"></label>
+        <label>メモ<textarea id="person-note" rows="3" maxlength="1000" placeholder="出会った場所や話したこと"></textarea></label>
+        <div class="modal-actions"><button type="button" class="outline-button" data-close>キャンセル</button><button class="solid-button" type="submit">保存する</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="import-dialog" class="modal import-modal">
+      <div class="modal-heading"><div><p class="eyebrow">PRIVATE IMPORT</p><h2>写真・動画から追加</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div>
+      <p class="modal-intro" id="import-intro">高精度AIを使うと、選んだ画像をOpenAI APIへ送り、友だちの名前だけを抽出します。利用料が発生する場合があります。動画の読み取りは端末内で行います。</p>
+      <label class="upload-zone" for="media-files"><span class="upload-symbol">↑</span><strong>写真または動画を選ぶ</strong><small>JPG・PNG・MP4・MOV など</small><input id="media-files" type="file" accept="image/*,video/*" multiple></label>
+      <label class="cloud-ocr-choice"><input id="cloud-ocr" type="checkbox" checked><span><strong>高精度AIで画像を読み取る</strong><small>OpenAI APIへ画像を送信します。オフにすると画像も端末内OCRになります。</small></span></label>
+      <div class="privacy-note"><span>♧</span><p><strong>画像の送信について</strong><br>送信するのは選んだ画像です。連絡先一覧や保存済みデータは送りません。API入力は標準でモデル学習に使われませんが、乱用監視のため最大30日保存される場合があります。<a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener">OpenAIのデータ管理</a></p></div>
+      <div id="import-progress" class="import-progress" hidden></div>
+      <div id="review-area" class="review-area" hidden><div class="review-heading"><h3>読み取った名前を確認</h3><span id="review-count"></span></div><p class="review-hint">友だち一覧の名前行を優先し、コメント・広告・画面メニューらしい行を省きます。候補は保存前に確認してください。</p><div id="date-review" class="date-review" hidden><label>トークの日付候補<select id="detected-date"></select></label><small>OCRで見つかった日付です。内容を確認してください。</small></div><div id="review-list"></div><div class="modal-actions"><button type="button" class="outline-button" data-close>あとで</button><button id="save-imported" class="solid-button" type="button">選択した人を保存</button></div></div>
+      <p class="engine-note" id="engine-note">OCRエンジンを準備しています。</p>
+    </dialog>
+
+    <dialog id="privacy-dialog" class="modal small-modal"><div class="modal-heading"><div><p class="eyebrow">YOUR PRIVACY</p><h2>あなたのデータは、あなたの手元に。</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div><p id="privacy-summary">連絡先はこのブラウザ内に保存します。高精度AIを有効にして画像を取り込む場合、選択画像は名前抽出のためOpenAI APIへ送信されます。API利用料が発生し、入力は標準でモデル学習に使われませんが、乱用監視のため最大30日保存される場合があります。</p><p class="privacy-caution">ブラウザのデータを消去すると連絡先も消える場合があります。定期的にバックアップをお取りください。</p><button class="solid-button full-button" data-close>わかりました</button></dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="./runtime-config.js"></script>
+    <script src="./vendor/tesseract/tesseract.min.js"></script>
+    <script type="module" src="app.js?v=18"></script>
+  </body>
+</html>

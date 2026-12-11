@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+dist/
+LINE_友だち名前一覧.csv
+ENISHI_contacts_*.csv
+ENISHI_backup_*.json
+.env
+.env.*
+*.env

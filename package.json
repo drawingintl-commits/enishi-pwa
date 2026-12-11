@@ -1,0 +1,15 @@
+{
+  "name": "enishi-pwa-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "start:ai": "sh ./start-ai.sh",
+    "build:static": "node ./build-static.mjs"
+  },
+  "dependencies": {
+    "@tesseract.js-data/jpn": "^1.0.0",
+    "tesseract.js": "^7.0.0"
+  }
+}
