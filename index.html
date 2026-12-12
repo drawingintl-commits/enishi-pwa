@@ -8,7 +8,7 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icon-180.png">
-    <link rel="stylesheet" href="styles.css?v=18">
+    <link rel="stylesheet" href="styles.css?v=19">
     <link rel="stylesheet" href="review.css?v=18">
     <title>ENISHI — ご縁を、未来へ。</title>
   </head>
@@ -18,7 +18,10 @@
         <span class="mark" aria-hidden="true"><i></i><i></i></span>
         <span class="brand-copy"><strong>ENISHI</strong><small>ご縁を、未来へ。</small></span>
       </a>
-      <button class="icon-button" id="privacy-button" aria-label="プライバシーについて" title="プライバシーについて">♧</button>
+      <div class="topbar-actions">
+        <button class="help-button" id="open-guide" aria-label="使い方を開く" title="使い方">使い方</button>
+        <button class="icon-button" id="privacy-button" aria-label="プライバシーについて" title="プライバシーについて">♧</button>
+      </div>
     </header>
 
     <main id="home">
@@ -43,7 +46,7 @@
         </button>
       </section>
 
-      <section class="people-section">
+      <section class="people-section" id="people">
         <div class="section-heading"><div><p class="eyebrow">YOUR PEOPLE</p><h2>人脈リスト</h2></div><div class="people-tools"><label class="sort-control"><span>並び替え</span><select id="sort-order" aria-label="人脈リストの並び順"><option value="kana-asc">50音順・昇順</option><option value="kana-desc">50音順・降順</option><option value="added-asc">登録順・古い順</option><option value="added-desc">登録順・新しい順</option><option value="last-asc">最終連絡日・古い順</option><option value="last-desc">最終連絡日・新しい順</option><option value="priority-asc">優先度・高い順（1→5）</option><option value="priority-desc">優先度・低い順（5→1）</option></select></label><button id="export-csv" class="text-button">CSVを書き出す</button></div></div>
         <div class="people-filters"><label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="名前・会社・メモで検索" autocomplete="off"></label><label class="priority-filter"><span>優先度</span><select id="priority-filter" aria-label="優先度で絞り込み"><option value="all">すべて</option><option value="1">1（最優先）</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label></div>
         <div id="bulk-toolbar" class="bulk-toolbar" hidden><label><input id="select-visible" type="checkbox"><span>表示中をすべて選択</span></label><span id="selected-count" class="selected-count">0人選択中</span><button id="bulk-delete" class="bulk-delete" type="button" disabled>選択した人を削除</button></div>
@@ -94,10 +97,34 @@
       <p class="engine-note" id="engine-note">OCRエンジンを準備しています。</p>
     </dialog>
 
+    <dialog id="guide-dialog" class="modal guide-modal" aria-labelledby="guide-title">
+      <div class="modal-heading"><div><p class="eyebrow">ENISHI GUIDE</p><h2 id="guide-title">使い方ガイド</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div>
+      <p class="guide-intro">大切なご縁を、登録して、見つけて、手元に保管する4つのステップです。</p>
+      <div class="guide-steps">
+        <article class="guide-step">
+          <div class="guide-art art-add"><svg viewBox="0 0 220 126" role="img" aria-label="連絡先カードに名前を書き加えるイラスト"><rect x="35" y="18" width="142" height="91" rx="13" fill="#fffefa" stroke="#d9d7ca" stroke-width="2"/><circle cx="73" cy="58" r="20" fill="#e5ede7"/><path d="M62 63c3-13 19-13 22 0M67 51a6 6 0 1 1 12 0" fill="none" stroke="#315f50" stroke-width="3" stroke-linecap="round"/><path d="M106 46h48M106 59h36M52 89h91" stroke="#c7cabc" stroke-width="5" stroke-linecap="round"/><circle cx="171" cy="93" r="20" fill="#bd9a57"/><path d="M171 84v18M162 93h18" stroke="white" stroke-width="3" stroke-linecap="round"/><path d="M29 36c-8 7-11 19-9 29M188 36c8 7 11 19 9 29" fill="none" stroke="#d9c89f" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <p class="guide-kicker">01 · ADD</p><h3>連絡先を登録</h3><p>「連絡先を手入力」から名前、会社、メモ、次の予定を入力して保存します。</p><button type="button" class="guide-link" data-guide-action="add">入力フォームを開く <span>›</span></button>
+        </article>
+        <article class="guide-step">
+          <div class="guide-art art-import"><svg viewBox="0 0 220 126" role="img" aria-label="スマートフォンの友だち一覧から名前を読み取るイラスト"><rect x="76" y="8" width="68" height="110" rx="15" fill="#244d40"/><rect x="82" y="18" width="56" height="89" rx="9" fill="#f7f5ef"/><rect x="91" y="29" width="38" height="8" rx="4" fill="#dfe6dd"/><circle cx="98" cy="52" r="7" fill="#d8c79f"/><path d="M111 49h18M111 55h13" stroke="#96a49a" stroke-width="3" stroke-linecap="round"/><circle cx="98" cy="73" r="7" fill="#d2e4df"/><path d="M111 70h18M111 76h13" stroke="#96a49a" stroke-width="3" stroke-linecap="round"/><circle cx="98" cy="94" r="7" fill="#e9d8cf"/><path d="M111 91h18M111 97h13" stroke="#96a49a" stroke-width="3" stroke-linecap="round"/><path d="M33 61h32M56 51l10 10-10 10M154 61h32M176 51l10 10-10 10" fill="none" stroke="#bd9a57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 37l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM180 25l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#d6bd82"/></svg></div>
+          <p class="guide-kicker">02 · IMPORT</p><h3>写真から取り込む</h3><p>友だち一覧の写真や動画を選びます。読み取り候補を確認し、名前を直したり不要な候補を外したりしてから保存します。</p><p class="guide-privacy" id="guide-import-privacy">画像の処理方法を確認しています。</p><button type="button" class="guide-link" data-guide-action="import">写真・動画を選ぶ <span>›</span></button>
+        </article>
+        <article class="guide-step">
+          <div class="guide-art art-organize"><svg viewBox="0 0 220 126" role="img" aria-label="検索と優先度で連絡先を整理するイラスト"><rect x="30" y="15" width="160" height="96" rx="12" fill="#fffefa" stroke="#d9d7ca" stroke-width="2"/><rect x="43" y="28" width="105" height="15" rx="7" fill="#f1f1eb"/><circle cx="54" cy="35.5" r="4" fill="none" stroke="#9b8b68" stroke-width="2"/><path d="m57 39 4 4" stroke="#9b8b68" stroke-width="2" stroke-linecap="round"/><circle cx="59" cy="65" r="12" fill="#e3ece6"/><path d="M52 68c2-8 12-8 14 0M56 61a3 3 0 1 1 6 0" fill="none" stroke="#315f50" stroke-width="2" stroke-linecap="round"/><path d="M80 59h58M80 68h41" stroke="#b8c1b6" stroke-width="4" stroke-linecap="round"/><rect x="145" y="57" width="31" height="18" rx="8" fill="#f2eee2"/><path d="m155 66 3 3 7-8" fill="none" stroke="#a48750" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 91h118" stroke="#e5e4db" stroke-width="2"/><circle cx="54" cy="99" r="4" fill="#315f50"/><circle cx="67" cy="99" r="4" fill="#d9d7ca"/><circle cx="80" cy="99" r="4" fill="#d9d7ca"/><path d="M167 20v12M161 26h12" stroke="#bd9a57" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <p class="guide-kicker">03 · ORGANIZE</p><h3>検索して、関係を育てる</h3><p>名前や会社で検索。優先度、最終連絡日、次のアポ日、メモを記録し、あとから見つけやすく整理できます。</p><button type="button" class="guide-link" data-guide-action="people">人脈リストを見る <span>›</span></button>
+        </article>
+        <article class="guide-step">
+          <div class="guide-art art-backup"><svg viewBox="0 0 220 126" role="img" aria-label="端末の中に連絡先を保存しバックアップするイラスト"><rect x="47" y="14" width="86" height="94" rx="12" fill="#244d40"/><rect x="54" y="23" width="72" height="75" rx="7" fill="#f7f5ef"/><circle cx="90" cy="105" r="2" fill="#d8d5c8"/><path d="M68 42h43M68 54h31M68 66h37" stroke="#bcc5ba" stroke-width="5" stroke-linecap="round"/><circle cx="91" cy="82" r="11" fill="#e4ede5"/><path d="M85 84c2-7 10-7 12 0M88 79a3 3 0 1 1 6 0" fill="none" stroke="#315f50" stroke-width="2" stroke-linecap="round"/><path d="M151 40h36v52h-36z" fill="#fffefa" stroke="#c9c5b7" stroke-width="2"/><path d="M158 52h22M158 60h22M158 68h16" stroke="#d3d1c6" stroke-width="3" stroke-linecap="round"/><path d="M169 26v17m-7-7 7 7 7-7" fill="none" stroke="#bd9a57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M139 73h10" stroke="#bd9a57" stroke-width="2" stroke-dasharray="3 4"/></svg></div>
+          <p class="guide-kicker">04 · KEEP</p><h3>手元に保管する</h3><p>連絡先はこのブラウザに保存され、他の人とは共有されません。機種変更やデータ消去の前にバックアップを保存してください。</p><p class="guide-privacy">CSVは表計算向け、バックアップは復元向けのファイルです。</p><button type="button" class="guide-link" data-guide-action="data">データ管理へ <span>›</span></button>
+        </article>
+      </div>
+      <div class="guide-footer"><span class="local-dot"></span>あなた専用の名簿です。同期・共有は行いません。</div>
+    </dialog>
+
     <dialog id="privacy-dialog" class="modal small-modal"><div class="modal-heading"><div><p class="eyebrow">YOUR PRIVACY</p><h2>あなたのデータは、あなたの手元に。</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div><p id="privacy-summary">連絡先はこのブラウザ内に保存します。高精度AIを有効にして画像を取り込む場合、選択画像は名前抽出のためOpenAI APIへ送信されます。API利用料が発生し、入力は標準でモデル学習に使われませんが、乱用監視のため最大30日保存される場合があります。</p><p class="privacy-caution">ブラウザのデータを消去すると連絡先も消える場合があります。定期的にバックアップをお取りください。</p><button class="solid-button full-button" data-close>わかりました</button></dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="./runtime-config.js"></script>
     <script src="./vendor/tesseract/tesseract.min.js"></script>
-    <script type="module" src="app.js?v=18"></script>
+    <script type="module" src="app.js?v=19"></script>
   </body>
 </html>

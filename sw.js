@@ -1,6 +1,6 @@
-const VERSION = 'enishi-v18';
+const VERSION = 'enishi-v19';
 const SHELL = [
-  './', './index.html', './styles.css?v=18', './review.css?v=18', './app.js?v=18', './runtime-config.js', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png',
+  './', './index.html', './styles.css?v=19', './review.css?v=18', './app.js?v=19', './runtime-config.js', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png',
   './vendor/tesseract/tesseract.min.js', './vendor/tesseract/worker.min.js',
   './vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js',
   './vendor/tesseract/core/tesseract-core-relaxedsimd-lstm.wasm.js',

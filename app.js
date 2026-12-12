@@ -37,6 +37,10 @@ function showToast(message) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
 }
 function configureDeployment() {
+  const guideImportPrivacy = $('#guide-import-privacy');
+  if (guideImportPrivacy) guideImportPrivacy.textContent = allowCloudOcr
+    ? '高精度AIを選ぶと選択画像をOpenAI APIへ送信します。オフなら端末内で処理します。'
+    : '公開版では写真・動画を端末内で処理します。画像は外部へ送信しません。';
   if (allowCloudOcr) return;
   $('#cloud-ocr').checked = false;
   $('.cloud-ocr-choice').hidden = true;
@@ -549,10 +553,21 @@ $('#restore-data').addEventListener('click',()=>$('#restore-file').click());$('#
 $('#import-csv-data').addEventListener('click',()=>$('#import-csv-file').click());$('#import-csv-file').addEventListener('change',event=>{if(event.target.files[0])importCsv(event.target.files[0]);event.target.value='';});
 $('#media-files').addEventListener('change',event=>handleMedia([...event.target.files]));$('#save-imported').addEventListener('click',saveImported);
 $('#privacy-button').addEventListener('click',()=>$('#privacy-dialog').showModal());
+const guideDialog = $('#guide-dialog');
+$('#open-guide').addEventListener('click',()=>guideDialog.showModal());
+$$('[data-guide-action]').forEach(button=>button.addEventListener('click',()=>{
+  const action=button.dataset.guideAction;
+  guideDialog.close();
+  if(action==='add')openPerson();
+  else if(action==='import')openImport();
+  else if(action==='people')$('#people').scrollIntoView({behavior:'smooth',block:'start'});
+  else if(action==='data')$('#data').scrollIntoView({behavior:'smooth',block:'start'});
+}));
 $$('[data-close]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog').close()));
 $('#person-dialog').addEventListener('click',event=>{if(event.target===personDialog)personDialog.close();});
 $('#import-dialog').addEventListener('click',event=>{if(event.target===importDialog)importDialog.close();});
 $('#privacy-dialog').addEventListener('click',event=>{if(event.target===event.currentTarget)event.currentTarget.close();});
+guideDialog.addEventListener('click',event=>{if(event.target===guideDialog)guideDialog.close();});
 render();
 configureDeployment();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
