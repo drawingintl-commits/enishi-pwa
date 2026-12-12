@@ -1,4 +1,4 @@
-const VERSION = 'enishi-v21';
+const VERSION = 'enishi-v22';
 const SHELL = [
   './', './index.html', './styles.css?v=21', './review.css?v=18', './app.js?v=20', './runtime-config.js', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png',
   './vendor/tesseract/tesseract.min.js', './vendor/tesseract/worker.min.js',
