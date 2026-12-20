@@ -1,3 +1,5 @@
+(() => {
+'use strict';
 const STORAGE_KEY = 'enishi.contacts.v1';
 const allowCloudOcr = window.ENISHI_CONFIG?.allowCloudOcr !== false;
 const contacts = loadContacts();
@@ -46,7 +48,7 @@ function configureDeployment() {
   $('.cloud-ocr-choice').hidden = true;
   $('.privacy-note').hidden = true;
   $('#import-intro').textContent = '写真・動画はこの端末内で読み取ります。APIキーは不要で、画像はOpenAIへ送信されません。';
-  $('#privacy-summary').textContent = '連絡先や読み取った写真・動画はこのブラウザ内で処理・保存します。外部AIへは送信しません。';
+  $('#privacy-summary').textContent = '連絡先とアプリ内の写真・動画の読み取りはこのブラウザ内で処理します。ChatGPTに自分で添付した内容はChatGPTへ送信されます。Google Sheetsへの出力を実行すると連絡先がGoogleに送信されます。';
 }
 function matchesCurrentFilters(person) {
   const query=normalized($('#search').value);
@@ -164,17 +166,228 @@ function removeSelected() {
   selectedIds.clear(); persist(); showToast(`${count}人を削除しました。`);
 }
 function openImport() {
+  importDialog.classList.remove('text-review-mode');
+  $('#import-title').textContent='写真・動画から追加';
   $('#media-files').value = ''; $('#import-progress').hidden = true; $('#review-area').hidden = true;
   $('#review-list').replaceChildren(); pendingPeople = []; pendingDates = [];
   importDialog.showModal();
 }
 function escapeCsv(value) { const text=String(value ?? '');return `"${(/^[=+\-@\t\r]/.test(text)?"'":"")}${text.replaceAll('"', '""')}"`; }
+function exportRows() {
+  return [['名前','会社・所属','メモ','優先度','最終連絡日','次のアポ日','登録日'], ...contacts.map(p => [p.name,p.company,p.note,priorityValue(p.priority),isIsoDate(p.lastContactDate)?p.lastContactDate:'',isIsoDate(p.nextAppointmentDate)?p.nextAppointmentDate:'',new Date(p.createdAt || Date.now()).toLocaleDateString('ja-JP')])];
+}
 function exportCsv() {
   if (!contacts.length) { showToast('書き出す連絡先がありません。'); return; }
-  const rows = [['名前','会社・所属','メモ','優先度','最終連絡日','次のアポ日','登録日'], ...contacts.map(p => [p.name,p.company,p.note,priorityValue(p.priority),isIsoDate(p.lastContactDate)?p.lastContactDate:'',isIsoDate(p.nextAppointmentDate)?p.nextAppointmentDate:'',new Date(p.createdAt || Date.now()).toLocaleDateString('ja-JP')])];
+  const rows = exportRows();
   const csv = '\ufeff' + rows.map(row => row.map(escapeCsv).join(',')).join('\r\n');
   download(new Blob([csv], {type:'text/csv;charset=utf-8'}), `ENISHI_contacts_${dateStamp()}.csv`);
   showToast('CSVを書き出しました。');
+}
+function sheetCell(value) {
+  const text=String(value ?? '').replace(/[\t\r\n]+/g,' ');
+  return /^\s*[=+\-@]/.test(text) ? "'" + text : text;
+}
+function copyUsingSelection(value, dialog) {
+  const previous=document.activeElement;
+  const field=document.createElement('textarea');
+  field.value=value;field.readOnly=true;
+  field.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none';
+  dialog.append(field);
+  let copied=false;
+  try{
+    field.focus();field.select();field.setSelectionRange(0,field.value.length);
+    copied=typeof document.execCommand==='function' && document.execCommand('copy');
+  }catch{}
+  finally{field.remove();if(previous instanceof HTMLElement)previous.focus({preventScroll:true});}
+  return copied;
+}
+async function copyTransferText(value, dialog, status=dialog.querySelector('.transfer-status'), successMessage='コピーしました。') {
+  // Selection copying works in browsers that restrict clipboard access on local files.
+  if(copyUsingSelection(value,dialog)){
+    status.textContent=successMessage;
+    dialog.querySelector('.transfer-fallback')?.remove();
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(value);
+    status.textContent=successMessage;
+    dialog.querySelector('.transfer-fallback')?.remove();
+  } catch {
+    status.textContent='文字を選択しました。⌘＋C または Ctrl＋C でコピーしてください。';
+    const prompt=dialog.querySelector('#chatgpt-prompt');
+    if(prompt && prompt.value===value){prompt.focus();prompt.select();return;}
+    let field=dialog.querySelector('.transfer-fallback');
+    if(!field){
+      const label=document.createElement('label');
+      label.className='transfer-label transfer-fallback';
+      label.textContent='コピーできない場合は、下の文字を選択してコピーしてください。';
+      field=document.createElement('textarea');
+      field.className='transfer-text';field.readOnly=true;field.rows=5;
+      label.append(field);status.before(label);
+    } else {
+      field=field.querySelector('textarea');
+    }
+    field.value=value;field.focus();field.select();
+  }
+}
+function parseChatgptNames(value) {
+  const lines=String(value || '').replace(/^\uFEFF/,'').split(/\r\n|\n|\r/);
+  const names=[];
+  let nameColumn=-1, table=false;
+  for(let line of lines){
+    line=line.trim();
+    if(!line || /^\x60\x60\x60[^\x60]*$/.test(line))continue;
+    // ChatGPT may copy Markdown hard breaks as a backslash at the end of each line.
+    line=line.replace(/[\\＼]+\s*$/u,'').trim()
+      .replace(/^(?:[-*•]\s+|\d+[.)]\s+)/,'');
+    if(!line)continue;
+    const isNameHeader=cell=>['名前','氏名','name'].includes(cell.trim().toLowerCase());
+    if(!names.length && nameColumn<0 && line.includes('|')){
+      const cells=line.replace(/^\||\|$/g,'').split('|').map(cell=>cell.trim());
+      const index=cells.findIndex(isNameHeader);
+      if(index>=0){nameColumn=index;table=true;continue;}
+    }
+    if(table){
+      const cells=line.replace(/^\||\|$/g,'').split('|').map(cell=>cell.trim());
+      if(cells.every(cell=>/^:?-+:?$/.test(cell)))continue;
+      line=cells[nameColumn]||'';
+    }else if(nameColumn>=0){
+      let cells;
+      try{cells=parseCsv(line)[0];}catch{cells=null;}
+      line=cells?.[nameColumn]||'';
+    }else if(!names.length && line.includes(',')){
+      let cells;
+      try{cells=parseCsv(line)[0];}catch{cells=null;}
+      const index=cells?.findIndex(isNameHeader)??-1;
+      if(index>=0 && cells.length>1){nameColumn=index;continue;}
+    }
+    // Plain text names can contain commas. Decode quotes only for a single CSV field.
+    if(line.startsWith('"') && line.endsWith('"')){
+      try{const cells=parseCsv(line);if(cells.length===1 && cells[0].length===1)line=cells[0][0];}catch{}
+    }
+    const name=line.trim().replace(/[\\＼]+\s*$/u,'').trim();
+    if(name)names.push(name);
+  }
+  if(names.length && ['名前','氏名','name'].includes(names[0].toLowerCase()))names.shift();
+  if(!names.length || names.length>5000 || names.some(name=>name.length>80))throw new Error('名前の一覧を確認してください。');
+  return names;
+}
+function importChatgptText(value) {
+  const names=parseChatgptNames(value);
+  openImport();
+  importDialog.classList.add('text-review-mode');
+  $('#import-title').textContent='ChatGPTの名前を確認';
+  openReview(names.map(name=>({name,confidence:100})),[],{source:'chatgpt'});
+  importDialog.scrollTop=0;
+}
+async function receiveChatgptResult() {
+  const dialog=$('#chatgpt-csv-dialog'), status=dialog.querySelector('.transfer-status');
+  let value=$('#chatgpt-result').value.trim();
+  if(!value){
+    try{value=await navigator.clipboard.readText();}
+    catch{
+      dialog.querySelector('details').open=true;
+      $('#chatgpt-result').focus();
+      status.textContent='回答を下の欄に貼り付けてから、もう一度取り込みを押してください。';
+      return;
+    }
+  }
+  try{
+    if(!value.trim())throw new Error('ChatGPTの回答をコピーしてください。');
+    // Check the pasted text before switching to the review dialog.
+    parseChatgptNames(value);
+    dialog.close();importChatgptText(value);
+    $('#chatgpt-result').value='';
+  }catch(error){
+    if(importDialog.open)importDialog.close();
+    if(!dialog.open)dialog.showModal();
+    dialog.querySelector('details').open=true;
+    status.textContent=error.message||'名前の一覧を確認してください。';
+  }
+}
+
+const GOOGLE_SCOPE='https://www.googleapis.com/auth/drive.file';
+const GOOGLE_ID_KEY='enishi.google.clientId.v1';
+let googleLibraryPromise;
+function googleClientId(){
+  const configured=$('meta[name="google-oauth-client-id"]').content.trim();
+  try{return localStorage.getItem(GOOGLE_ID_KEY) || configured;}catch{return configured;}
+}
+function validGoogleClientId(value){return /^\d+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(value);}
+function loadGoogleIdentity(){
+  if(window.google?.accounts?.oauth2)return Promise.resolve();
+  if(!googleLibraryPromise)googleLibraryPromise=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://accounts.google.com/gsi/client';script.async=true;
+    script.onload=()=>window.google?.accounts?.oauth2?resolve():reject(new Error('Google認証を読み込めませんでした。'));
+    script.onerror=()=>reject(new Error('Google認証を読み込めませんでした。通信を確認してください。'));
+    document.head.append(script);
+  }).catch(error=>{googleLibraryPromise=undefined;throw error;});
+  return googleLibraryPromise;
+}
+async function writeGoogleSheet(token, rows){
+  const status=$('#google-export-status');
+  const result=$('#google-sheet-result');
+  const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+  const created=await fetch('https://sheets.googleapis.com/v4/spreadsheets',{
+    method:'POST',headers,body:JSON.stringify({
+      properties:{title:'ENISHI '+dateStamp()},sheets:[{properties:{title:'ENISHI',gridProperties:{rowCount:Math.max(1000,rows.length),columnCount:7}}}]
+    })
+  });
+  if(!created.ok)throw new Error('Googleの表を作成できませんでした。API設定と権限を確認してください。');
+  const sheet=await created.json();
+  if(!sheet.spreadsheetId)throw new Error('作成した表を確認できませんでした。');
+  result.href='https://docs.google.com/spreadsheets/d/'+encodeURIComponent(sheet.spreadsheetId)+'/edit';
+  result.hidden=false;
+  const range=encodeURIComponent("'ENISHI'!A1");
+  const written=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(sheet.spreadsheetId)+'/values/'+range+'?valueInputOption=RAW',{
+    method:'PUT',headers,body:JSON.stringify({range:"'ENISHI'!A1",majorDimension:'ROWS',values:rows.map(row=>row.map(value=>value??''))})
+  });
+  if(!written.ok)throw new Error('表は作成されましたが、書き込みに失敗しました。作成した表を確認してください。');
+  status.textContent='Google スプレッドシートに書き込みました。';
+}
+async function prepareGoogle(){
+  const status=$('#google-export-status');
+  if(!contacts.length){status.textContent='書き出す連絡先がありません。';return;}
+  if(!validGoogleClientId(googleClientId())){
+    $('#google-setup').open=true;status.textContent='管理者がGoogleのOAuthクライアントIDを設定してください。';return;
+  }
+  status.textContent='Google認証を準備しています。';
+  try{
+    await loadGoogleIdentity();
+    $('#write-google-sheet').hidden=false;
+    $('#prepare-google').hidden=true;
+    status.textContent='準備できました。認証ボタンからGoogleに接続してください。';
+  }catch(error){status.textContent=error.message;}
+}
+function authorizeGoogleSheet(){
+  const status=$('#google-export-status');
+  if(!contacts.length || !validGoogleClientId(googleClientId()) || !window.google?.accounts?.oauth2){
+    status.textContent='Google連携をもう一度準備してください。';return;
+  }
+  const rows=exportRows();
+  const button=$('#write-google-sheet');button.disabled=true;
+  $('#google-sheet-result').hidden=true;
+  const reset=()=>{button.disabled=false;};
+  try{
+    const oauth=window.google.accounts.oauth2;
+    const client=oauth.initTokenClient({
+      client_id:googleClientId(),scope:GOOGLE_SCOPE,include_granted_scopes:false,
+      callback:async response=>{
+        try{
+          if(!sheetExportDialog.open)return;
+          if(response.error || !response.access_token || !oauth.hasGrantedAllScopes(response,GOOGLE_SCOPE)){
+            status.textContent='Googleの認証が完了しませんでした。';return;
+          }
+          status.textContent='Googleの表に書き込んでいます。';
+          await writeGoogleSheet(response.access_token,rows);
+        }catch(error){status.textContent=error.message||'Googleへの書き込みに失敗しました。';}
+        finally{reset();}
+      },
+      error_callback:()=>{status.textContent='Googleの認証画面を開けませんでした。ポップアップ設定を確認してください。';reset();}
+    });
+    client.requestAccessToken();
+  }catch{status.textContent='Google認証を開始できませんでした。';reset();}
 }
 function dateStamp() { return new Date().toISOString().slice(0,10); }
 function download(blob, filename) {
@@ -256,20 +469,25 @@ function importCsv(file) {
   reader.onerror=()=>showToast('CSVファイルを読み込めませんでした。');
   reader.readAsText(file,'UTF-8');
 }
-function openReview(candidates, dates=[], {processedFiles=0, failedFiles=0}={}) {
+function openReview(candidates, dates=[], {processedFiles=0, failedFiles=0, source='ocr'}={}) {
+  const fromChatgpt=source==='chatgpt';
+  $('#review-hint').textContent=fromChatgpt
+    ? 'ChatGPTの回答を確認してください。不要な名前はチェックを外せます。'
+    : '友だち一覧の名前行を優先し、コメント・広告・画面メニューらしい行を省きます。候補は保存前に確認してください。';
+  $('#select-all-import').hidden=!fromChatgpt;
   const unique = new Map();
   const uiLabels = new Set(['友だち','友達','タイムライン','メッセージ','プロフィール','写真','動画','投稿','シェア','いいね','コメント','検索','キャンセル','設定','ホーム','トーク','グループ','お気に入り','公式アカウント','ショップ','ニュース','アプリ','閉じる','新しいアカウント','予定','作成','画面','メニュー','利用']);
   for (const person of candidates) {
-    const name = person.name.trim().normalize('NFKC')
+    const name = fromChatgpt ? person.name.trim() : person.name.trim().normalize('NFKC')
       .replace(/^[\s\p{P}]+|[\s\p{P}]+$/gu, '')
       .replace(/(?<=[ぁ-んァ-ヶ一-龠])\s+(?=[ぁ-んァ-ヶ一-龠])/gu, '')
       .replace(/\s{2,}/g,' ');
     const key = normalized(name);
     const chars = [...name];
-    if (!name || chars.length > 40 || !/[\p{L}\p{N}]/u.test(name) || uiLabels.has(name) || person.confidence < 30) continue;
+    if (!name || chars.length > (fromChatgpt ? 80 : 40) || !/[\p{L}\p{N}]/u.test(name) || uiLabels.has(name) || person.confidence < 30) continue;
     if (!unique.has(key)) unique.set(key, {name, confidence: person.confidence || 0});
   }
-  const maxReviewCandidates = 1000;
+  const maxReviewCandidates = fromChatgpt ? 5000 : 1000;
   const allCandidates = [...unique.values()].sort((a,b) => b.confidence - a.confidence);
   pendingPeople = allCandidates.slice(0,maxReviewCandidates);
   pendingDates = [...new Set(dates.filter(isIsoDate))].sort((a,b)=>b.localeCompare(a));
@@ -293,8 +511,8 @@ function openReview(candidates, dates=[], {processedFiles=0, failedFiles=0}={}) 
     const input = document.createElement('input'); input.value = person.name; input.maxLength = 80; input.dataset.index = index; input.setAttribute('aria-label','名前を確認・修正');
     const duplicate = contacts.some(old => normalized(old.name) === normalized(person.name));
     const checkLabel = document.createElement('span'); checkLabel.className='review-check';
-    const check = document.createElement('input'); check.type='checkbox'; check.checked = false; check.dataset.selectIndex=index;
-    const checkText = document.createElement('small'); checkText.textContent = duplicate ? (pendingDates.length?'登録済み・日付更新':'登録済み・名寄せ') : person.confidence >= 88 ? '高信頼候補・要確認' : '要確認'; checkLabel.append(check,checkText);
+    const check = document.createElement('input'); check.type='checkbox'; check.checked = fromChatgpt; check.dataset.selectIndex=index;
+    const checkText = document.createElement('small'); checkText.textContent = duplicate ? (pendingDates.length?'登録済み・日付更新':'登録済み・名寄せ') : fromChatgpt ? '名前を確認' : person.confidence >= 88 ? '高信頼候補・要確認' : '要確認'; checkLabel.append(check,checkText);
     row.append(input,checkLabel); host.append(row);
   });
   $('#save-imported').disabled = !pendingPeople.length;
@@ -549,6 +767,40 @@ $('#person-form').addEventListener('submit', event => {
   persist();personDialog.close();showToast('連絡先を保存しました。');
 });
 $('#export-csv').addEventListener('click',exportCsv);$('#backup-data').addEventListener('click',backup);
+const chatgptCsvDialog=$('#chatgpt-csv-dialog');
+const sheetExportDialog=$('#sheet-export-dialog');
+$('#open-chatgpt-csv').addEventListener('click',()=>chatgptCsvDialog.showModal());
+$('#open-chatgpt-quick').addEventListener('click',()=>chatgptCsvDialog.showModal());
+$('#copy-chatgpt-prompt').addEventListener('click',()=>copyTransferText($('#chatgpt-prompt').value,chatgptCsvDialog,$('#chatgpt-copy-status')));
+$('#launch-chatgpt').addEventListener('click',()=>copyTransferText($('#chatgpt-prompt').value,chatgptCsvDialog,$('#chatgpt-copy-status')));
+$('#import-chatgpt-result').addEventListener('click',receiveChatgptResult);
+$('#select-all-import').addEventListener('click',()=>{
+  const checks=$$('#review-list input[type=checkbox]');
+  const select=checks.some(check=>!check.checked);
+  checks.forEach(check=>{check.checked=select;});
+});
+$('#open-sheet-export').addEventListener('click',()=>sheetExportDialog.showModal());
+$('#google-client-id').value=googleClientId();
+$('#save-google-client-id').addEventListener('click',()=>{
+  const value=$('#google-client-id').value.trim();
+  const status=$('#google-export-status');
+  if(!validGoogleClientId(value)){status.textContent='有効なウェブ用OAuthクライアントIDを入力してください。';return;}
+  try{
+    localStorage.setItem(GOOGLE_ID_KEY,value);
+    $('#google-setup').open=false;
+    status.textContent='設定を保存しました。Google連携を準備してください。';
+    $('#prepare-google').hidden=false;$('#write-google-sheet').hidden=true;
+  }catch{status.textContent='設定を保存できませんでした。';}
+});
+$('#prepare-google').addEventListener('click',prepareGoogle);
+$('#write-google-sheet').addEventListener('click',authorizeGoogleSheet);
+$('#copy-sheet-table').addEventListener('click',()=>{
+  const status=$('#sheet-copy-status');
+  if(!contacts.length){status.textContent='書き出す連絡先がありません。先に連絡先を登録してください。';return;}
+  const table=exportRows().map(row=>row.map(sheetCell).join('\t')).join('\n');
+  copyTransferText(table,sheetExportDialog,status,'コピーしました。次に Google スプレッドシートを開いてください。');
+});
+$('#sheet-download-csv').addEventListener('click',exportCsv);
 $('#restore-data').addEventListener('click',()=>$('#restore-file').click());$('#restore-file').addEventListener('change',event=>{if(event.target.files[0])restore(event.target.files[0]);event.target.value='';});
 $('#import-csv-data').addEventListener('click',()=>$('#import-csv-file').click());$('#import-csv-file').addEventListener('change',event=>{if(event.target.files[0])importCsv(event.target.files[0]);event.target.value='';});
 $('#media-files').addEventListener('change',event=>handleMedia([...event.target.files]));$('#save-imported').addEventListener('click',saveImported);
@@ -562,6 +814,7 @@ $$('[data-guide-action]').forEach(button=>button.addEventListener('click',()=>{
   else if(action==='import')openImport();
   else if(action==='people')$('#people').scrollIntoView({behavior:'smooth',block:'start'});
   else if(action==='data')$('#data').scrollIntoView({behavior:'smooth',block:'start'});
+  else if(action==='chatgpt')chatgptCsvDialog.showModal();
 }));
 $$('[data-close]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog').close()));
 $('#person-dialog').addEventListener('click',event=>{if(event.target===personDialog)personDialog.close();});
@@ -571,3 +824,4 @@ guideDialog.addEventListener('click',event=>{if(event.target===guideDialog)guide
 render();
 configureDeployment();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();

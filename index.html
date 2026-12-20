@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#183d32">
     <meta name="description" content="ご縁を、未来へ。人脈をあなたの端末で整理するアプリ。">
+    <meta name="google-oauth-client-id" content="">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icon-180.png">
-    <link rel="stylesheet" href="styles.css?v=21">
+    <link rel="stylesheet" href="styles.css?v=24">
     <link rel="stylesheet" href="review.css?v=18">
     <title>ENISHI — ご縁を、未来へ。</title>
   </head>
@@ -38,7 +39,10 @@
       </section>
 
       <section class="quick-actions" aria-label="よく使う操作">
-        <button class="action-card primary-action" id="open-import">
+        <button class="action-card primary-action" id="open-chatgpt-quick">
+          <span class="action-icon">✳</span><span><strong>ChatGPTで名前を追加</strong><small>写真から名前を取り込む</small></span><b aria-hidden="true">›</b>
+        </button>
+        <button class="action-card" id="open-import">
           <span class="action-icon">✳</span><span><strong>写真・動画から追加</strong><small>LINEやFacebookの画面を読み取り</small></span><b aria-hidden="true">›</b>
         </button>
         <button class="action-card" id="open-add">
@@ -62,6 +66,8 @@
           <button id="backup-data"><span>↓</span><strong>バックアップ</strong><small>ファイルに保存</small></button>
           <button id="restore-data"><span>↑</span><strong>復元</strong><small>バックアップを読み込む</small></button>
           <button id="import-csv-data"><span>⇧</span><strong>CSVから追加</strong><small>名前の一覧を読み込む</small></button>
+          <button id="open-chatgpt-csv"><span>✳</span><strong>ChatGPTで名前を追加</strong><small>写真から名前を取り込む</small></button>
+          <button id="open-sheet-export"><span>▦</span><strong>スプレッドシートへ出力</strong><small>表をコピーして貼り付ける</small></button>
         </div>
         <input id="restore-file" type="file" accept="application/json,.json" hidden>
         <input id="import-csv-file" type="file" accept="text/csv,.csv" hidden>
@@ -87,14 +93,51 @@
     </dialog>
 
     <dialog id="import-dialog" class="modal import-modal">
-      <div class="modal-heading"><div><p class="eyebrow">PRIVATE IMPORT</p><h2>写真・動画から追加</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div>
+      <div class="modal-heading"><div><p class="eyebrow">PRIVATE IMPORT</p><h2 id="import-title">写真・動画から追加</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div>
       <p class="modal-intro" id="import-intro">高精度AIを使うと、選んだ画像をOpenAI APIへ送り、友だちの名前だけを抽出します。利用料が発生する場合があります。動画の読み取りは端末内で行います。</p>
       <label class="upload-zone" for="media-files"><span class="upload-symbol">↑</span><strong>写真または動画を選ぶ</strong><small>JPG・PNG・MP4・MOV など</small><input id="media-files" type="file" accept="image/*,video/*" multiple></label>
       <label class="cloud-ocr-choice"><input id="cloud-ocr" type="checkbox" checked><span><strong>高精度AIで画像を読み取る</strong><small>OpenAI APIへ画像を送信します。オフにすると画像も端末内OCRになります。</small></span></label>
       <div class="privacy-note"><span>♧</span><p><strong>画像の送信について</strong><br>送信するのは選んだ画像です。連絡先一覧や保存済みデータは送りません。API入力は標準でモデル学習に使われませんが、乱用監視のため最大30日保存される場合があります。<a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener">OpenAIのデータ管理</a></p></div>
       <div id="import-progress" class="import-progress" hidden></div>
-      <div id="review-area" class="review-area" hidden><div class="review-heading"><h3>読み取った名前を確認</h3><span id="review-count"></span></div><p class="review-hint">友だち一覧の名前行を優先し、コメント・広告・画面メニューらしい行を省きます。候補は保存前に確認してください。</p><div id="date-review" class="date-review" hidden><label>トークの日付候補<select id="detected-date"></select></label><small>OCRで見つかった日付です。内容を確認してください。</small></div><div id="review-list"></div><div class="modal-actions"><button type="button" class="outline-button" data-close>あとで</button><button id="save-imported" class="solid-button" type="button">選択した人を保存</button></div></div>
+      <div id="review-area" class="review-area" hidden><div class="review-heading"><h3>読み取った名前を確認</h3><span id="review-count"></span></div><p class="review-hint" id="review-hint">友だち一覧の名前行を優先し、コメント・広告・画面メニューらしい行を省きます。候補は保存前に確認してください。</p><button type="button" id="select-all-import" class="outline-button" hidden>すべて選択／解除</button><div id="date-review" class="date-review" hidden><label>トークの日付候補<select id="detected-date"></select></label><small>OCRで見つかった日付です。内容を確認してください。</small></div><div id="review-list"></div><div class="modal-actions"><button type="button" class="outline-button" data-close>あとで</button><button id="save-imported" class="solid-button" type="button">選択した人を保存</button></div></div>
       <p class="engine-note" id="engine-note">OCRエンジンを準備しています。</p>
+    </dialog>
+
+    <dialog id="chatgpt-csv-dialog" class="modal small-modal" aria-labelledby="chatgpt-csv-title">
+      <div class="modal-heading"><div><p class="eyebrow">CHATGPT → ENISHI</p><h2 id="chatgpt-csv-title">ChatGPTで名前を追加</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div>
+      <ol class="transfer-steps">
+        <li>「ChatGPTを開く」を押します。指示文がコピーされます。</li>
+        <li>写真または動画を自分で添付し、コピーした指示文を貼り付けて送ります。動画を添付できない場合は画面のスクリーンショットを使います。</li>
+        <li>ChatGPTの回答をコピーし、ENISHIに戻って「コピーした結果を取り込む」を押します。名前を確認して登録できます。</li>
+      </ol>
+      <p class="privacy-caution">添付した写真・動画はChatGPTに送信されます。無料版の添付には利用制限があり、動画の対応はアカウントや端末によって異なります。</p>
+      <label class="transfer-label" for="chatgpt-prompt">ChatGPTへの指示文</label>
+      <textarea id="chatgpt-prompt" class="transfer-text" readonly rows="5">添付したLINEの友だち一覧から名前だけを抽出してください。コメント・広告・画面メニューは除外し、読めない名前は推測せず除外してください。重複をまとめてください。回答は「名前」を先頭行に置き、以降は1行に1人の名前だけをプレーンテキストで出してください。説明やコード枠は不要です。</textarea>
+      <div class="modal-actions transfer-actions"><button type="button" id="copy-chatgpt-prompt" class="outline-button">指示文をコピー</button><a id="launch-chatgpt" class="solid-button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPTを開く ↗</a></div>
+      <p id="chatgpt-copy-status" class="transfer-status" role="status" aria-live="polite"></p>
+      <details class="transfer-manual" open><summary>ChatGPTの回答を貼り付ける</summary><label class="transfer-label" for="chatgpt-result">ChatGPTの回答</label><textarea id="chatgpt-result" class="transfer-text" rows="4" placeholder="コピーした回答をここに貼り付けます"></textarea></details>
+      <button type="button" id="import-chatgpt-result" class="solid-button full-button">コピーした結果を取り込む</button>
+      <p class="transfer-status" role="status" aria-live="polite"></p>
+    </dialog>
+
+    <dialog id="sheet-export-dialog" class="modal small-modal" aria-labelledby="sheet-export-title">
+      <div class="modal-heading"><div><p class="eyebrow">ENISHI → SHEETS</p><h2 id="sheet-export-title">スプレッドシートへ出力</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div>
+      <p class="modal-intro">次の3つの手順で、連絡先をスプレッドシートに貼り付けられます。</p>
+      <div class="sheet-steps">
+        <section><strong><span>1</span> 表をコピー</strong><p>名前、会社、メモ、優先度、日付をまとめてコピーします。</p><button type="button" id="copy-sheet-table" class="solid-button full-button">連絡先の表をコピーする</button><p id="sheet-copy-status" class="transfer-status" role="status" aria-live="polite"></p></section>
+        <section><strong><span>2</span> Google スプレッドシートを開く</strong><p>Googleにログインして、新しい表を開きます。</p><a class="outline-button sheet-open-link" href="https://sheets.google.com/create" target="_blank" rel="noopener noreferrer">新しいスプレッドシートを開く ↗</a></section>
+        <section><strong><span>3</span> 左上の A1 に貼り付ける</strong><p>セル A1 を選び、Mac は ⌘＋V、Windows は Ctrl＋V を押します。スマホではセルを長押しして「貼り付け」を選びます。</p></section>
+      </div>
+      <p class="privacy-caution">Googleの表に貼り付けた連絡先は、Googleアカウントに保存されます。</p>
+      <details class="transfer-manual sheet-advanced"><summary>ほかの出力方法</summary>
+        <button type="button" id="sheet-download-csv" class="outline-button">CSVファイルを保存する</button>
+        <details class="transfer-manual"><summary>Googleへの直接書き込み</summary>
+          <p>管理者によるGoogle連携の設定が必要です。設定後はGoogleで認証して新しい表を作成できます。</p>
+          <details id="google-setup" class="transfer-manual"><summary>管理者向け Google連携の設定</summary><p>Google Cloudで作成したウェブアプリ用のOAuthクライアントIDを入力します。クライアントシークレットは入力しないでください。</p><label class="transfer-label" for="google-client-id">OAuthクライアントID</label><input id="google-client-id" class="transfer-input" type="text" autocomplete="off" placeholder="…apps.googleusercontent.com"><button type="button" id="save-google-client-id" class="outline-button">設定を保存</button></details>
+          <div class="modal-actions transfer-actions"><button type="button" id="prepare-google" class="solid-button">Google連携を準備</button><button type="button" id="write-google-sheet" class="solid-button" hidden>認証して新しい表に書き込む</button></div>
+          <p id="google-export-status" class="transfer-status" role="status"></p><a id="google-sheet-result" class="guide-link" target="_blank" rel="noopener noreferrer" hidden>作成したスプレッドシートを開く ↗</a>
+        </details>
+      </details>
     </dialog>
 
     <dialog id="guide-dialog" class="modal guide-modal" aria-labelledby="guide-title">
@@ -111,11 +154,11 @@
         </article>
         <article class="guide-step">
           <div class="guide-art art-organize"><svg viewBox="0 0 220 126" role="img" aria-label="写真をAIで名前のCSVに変換するイラスト"><rect x="18" y="26" width="55" height="68" rx="8" fill="#fffefa" stroke="#d9d7ca" stroke-width="2"/><circle cx="45" cy="47" r="10" fill="#e2ece5"/><path d="M31 72c3-12 25-12 28 0M36 59a9 9 0 1 1 18 0" fill="none" stroke="#315f50" stroke-width="2"/><path d="M84 60h35m-10-10 10 10-10 10" fill="none" stroke="#bd9a57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="133" y="22" width="68" height="82" rx="8" fill="#fffefa" stroke="#d9d7ca" stroke-width="2"/><path d="M144 43h45M144 56h45M144 69h45M144 82h45" stroke="#c9cfc5" stroke-width="4" stroke-linecap="round"/><path d="M160 12l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#d6bd82"/></svg></div>
-          <p class="guide-kicker">03 · AI TO CSV</p><h3>ChatGPTで写真からCSVを作る</h3><p>LINE画面のスクリーンショットをChatGPTに添付し、名前だけのCSVを依頼します。できたCSVを端末に保存してください。</p><div class="guide-prompt"><strong>指示の例</strong><br>名前だけ抽出。コメント・広告・メニューは除外。読めない名前は推測せず除外。「名前」列だけのCSVにしてください。</div><p class="guide-privacy">ChatGPTに画像を添付すると、その画像はChatGPTへ送信されます。公開版のアプリ内OCRは端末内処理です。</p>
+          <p class="guide-kicker">03 · CHATGPT</p><h3>ChatGPTで名前を取り出す</h3><p>「ChatGPTで名前を追加」から自分のChatGPTを開きます。写真や動画を添付し、コピーされた指示文を貼って送ります。回答をコピーしてENISHIに戻ります。</p><p class="guide-privacy">添付した画像・動画はChatGPTへ送信されます。無料版には利用制限があり、動画の対応は端末やアカウントによって異なります。</p><button type="button" class="guide-link" data-guide-action="chatgpt">ChatGPTで名前を追加へ <span>›</span></button>
         </article>
         <article class="guide-step">
           <div class="guide-art art-backup"><svg viewBox="0 0 220 126" role="img" aria-label="保存したCSVを人脈リストに読み込むイラスト"><rect x="27" y="23" width="65" height="78" rx="8" fill="#fffefa" stroke="#d9d7ca" stroke-width="2"/><path d="M39 43h40M39 55h40M39 67h40" stroke="#c9cfc5" stroke-width="4" stroke-linecap="round"/><path d="M105 62h28m-9-10 10 10-10 10" fill="none" stroke="#bd9a57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="145" y="20" width="48" height="83" rx="10" fill="#244d40"/><rect x="151" y="28" width="36" height="65" rx="5" fill="#f7f5ef"/><circle cx="160" cy="43" r="5" fill="#d8c79f"/><path d="M169 41h13M169 46h10M157 60h24M157 68h24M157 76h24" stroke="#96a49a" stroke-width="3" stroke-linecap="round"/><path d="M169 9v15m-6-6 6 6 6-6" fill="none" stroke="#315f50" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <p class="guide-kicker">04 · CSV IMPORT</p><h3>CSVをENISHIに登録する</h3><p>「データの管理」→「CSVから追加」を押し、保存したCSVを選びます。人数を確認して読み込みを確定すると、人脈リストに追加されます。同じ名前は重複登録せずまとめます。</p><p class="guide-privacy">1列目の見出しは「名前」にしてください。</p><button type="button" class="guide-link" data-guide-action="data">CSVから追加へ <span>›</span></button>
+          <p class="guide-kicker">04 · IMPORT</p><h3>名前をENISHIに登録する</h3><p>ChatGPTの回答をコピーしたら「コピーした結果を取り込む」を押し、名前を確認して保存します。CSVファイルを持っている場合は「CSVから追加」も使えます。</p><p class="guide-privacy">同じ名前は重複登録せずまとめます。</p><button type="button" class="guide-link" data-guide-action="data">データの管理へ <span>›</span></button>
         </article>
         <article class="guide-step">
           <div class="guide-art art-organize"><svg viewBox="0 0 220 126" role="img" aria-label="検索と優先度で連絡先を整理するイラスト"><rect x="30" y="15" width="160" height="96" rx="12" fill="#fffefa" stroke="#d9d7ca" stroke-width="2"/><rect x="43" y="28" width="105" height="15" rx="7" fill="#f1f1eb"/><circle cx="54" cy="35.5" r="4" fill="none" stroke="#9b8b68" stroke-width="2"/><path d="m57 39 4 4" stroke="#9b8b68" stroke-width="2" stroke-linecap="round"/><circle cx="59" cy="65" r="12" fill="#e3ece6"/><path d="M52 68c2-8 12-8 14 0M56 61a3 3 0 1 1 6 0" fill="none" stroke="#315f50" stroke-width="2" stroke-linecap="round"/><path d="M80 59h58M80 68h41" stroke="#b8c1b6" stroke-width="4" stroke-linecap="round"/><rect x="145" y="57" width="31" height="18" rx="8" fill="#f2eee2"/><path d="m155 66 3 3 7-8" fill="none" stroke="#a48750" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M51 91h118" stroke="#e5e4db" stroke-width="2"/><circle cx="54" cy="99" r="4" fill="#315f50"/><circle cx="67" cy="99" r="4" fill="#d9d7ca"/><circle cx="80" cy="99" r="4" fill="#d9d7ca"/><path d="M167 20v12M161 26h12" stroke="#bd9a57" stroke-width="2" stroke-linecap="round"/></svg></div>
@@ -123,16 +166,16 @@
         </article>
         <article class="guide-step">
           <div class="guide-art art-backup"><svg viewBox="0 0 220 126" role="img" aria-label="端末の中に連絡先を保存しバックアップするイラスト"><rect x="47" y="14" width="86" height="94" rx="12" fill="#244d40"/><rect x="54" y="23" width="72" height="75" rx="7" fill="#f7f5ef"/><circle cx="90" cy="105" r="2" fill="#d8d5c8"/><path d="M68 42h43M68 54h31M68 66h37" stroke="#bcc5ba" stroke-width="5" stroke-linecap="round"/><circle cx="91" cy="82" r="11" fill="#e4ede5"/><path d="M85 84c2-7 10-7 12 0M88 79a3 3 0 1 1 6 0" fill="none" stroke="#315f50" stroke-width="2" stroke-linecap="round"/><path d="M151 40h36v52h-36z" fill="#fffefa" stroke="#c9c5b7" stroke-width="2"/><path d="M158 52h22M158 60h22M158 68h16" stroke="#d3d1c6" stroke-width="3" stroke-linecap="round"/><path d="M169 26v17m-7-7 7 7 7-7" fill="none" stroke="#bd9a57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M139 73h10" stroke="#bd9a57" stroke-width="2" stroke-dasharray="3 4"/></svg></div>
-          <p class="guide-kicker">06 · KEEP</p><h3>手元に保管する</h3><p>連絡先はこのブラウザに保存され、他の人とは共有されません。機種変更やデータ消去の前にバックアップを保存してください。</p><p class="guide-privacy">CSVは表計算向け、バックアップは復元向けのファイルです。</p><button type="button" class="guide-link" data-guide-action="data">バックアップへ <span>›</span></button>
+          <p class="guide-kicker">06 · KEEP</p><h3>出力して保管する</h3><p>「スプレッドシートへ出力」で表をコピーし、新しいGoogle スプレッドシートの A1 に貼り付けます。CSV書き出しや、機種変更に備えたバックアップも利用できます。</p><p class="guide-privacy">Googleの表に貼り付けた連絡先はGoogleドライブに保存されます。通常の保存はブラウザ内です。</p><button type="button" class="guide-link" data-guide-action="data">出力・バックアップへ <span>›</span></button>
         </article>
       </div>
       <div class="guide-footer"><span class="local-dot"></span>あなた専用の名簿です。同期・共有は行いません。</div>
     </dialog>
 
-    <dialog id="privacy-dialog" class="modal small-modal"><div class="modal-heading"><div><p class="eyebrow">YOUR PRIVACY</p><h2>あなたのデータは、あなたの手元に。</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div><p id="privacy-summary">連絡先はこのブラウザ内に保存します。高精度AIを有効にして画像を取り込む場合、選択画像は名前抽出のためOpenAI APIへ送信されます。API利用料が発生し、入力は標準でモデル学習に使われませんが、乱用監視のため最大30日保存される場合があります。</p><p class="privacy-caution">ブラウザのデータを消去すると連絡先も消える場合があります。定期的にバックアップをお取りください。</p><button class="solid-button full-button" data-close>わかりました</button></dialog>
+    <dialog id="privacy-dialog" class="modal small-modal"><div class="modal-heading"><div><p class="eyebrow">YOUR PRIVACY</p><h2>あなたのデータは、あなたの手元に。</h2></div><button type="button" class="close-button" data-close aria-label="閉じる">×</button></div><p id="privacy-summary">連絡先はこのブラウザ内に保存します。高精度AIを有効にして画像を取り込む場合、選択画像は名前抽出のためOpenAI APIへ送信されます。API利用料が発生し、入力は標準でモデル学習に使われませんが、乱用監視のため最大30日保存される場合があります。</p><p class="privacy-caution">Google Sheetsへの出力を実行すると、連絡先はGoogleに送信されます。ChatGPTに添付した画像や動画もChatGPTに送信されます。ブラウザのデータ消去に備えてバックアップをお取りください。</p><button class="solid-button full-button" data-close>わかりました</button></dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="./runtime-config.js"></script>
     <script src="./vendor/tesseract/tesseract.min.js"></script>
-    <script type="module" src="app.js?v=20"></script>
+    <script src="app.js?v=26"></script>
   </body>
 </html>

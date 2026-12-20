@@ -1,6 +1,6 @@
-const VERSION = 'enishi-v22';
+const VERSION = 'enishi-v28';
 const SHELL = [
-  './', './index.html', './styles.css?v=21', './review.css?v=18', './app.js?v=20', './runtime-config.js', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png',
+  './', './index.html', './styles.css?v=24', './review.css?v=18', './app.js?v=26', './runtime-config.js', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.png', './icon-512.png',
   './vendor/tesseract/tesseract.min.js', './vendor/tesseract/worker.min.js',
   './vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js',
   './vendor/tesseract/core/tesseract-core-relaxedsimd-lstm.wasm.js',
@@ -19,9 +19,9 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request, { cache: 'no-cache' }).then(response => {
-      if (response.ok) caches.open(VERSION).then(cache => cache.put(request, response.clone()));
+      if (response.ok) { const copy = response.clone(); caches.open(VERSION).then(cache => cache.put(request, copy)); }
       return response;
-    }).catch(async () => (await caches.match(request)) || (await caches.match('./index.html')));
+    }).catch(async () => (await caches.match(request)) || (await caches.match('./index.html'))));
     return;
   }
   event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
